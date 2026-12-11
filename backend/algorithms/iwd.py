@@ -16,7 +16,7 @@ from .base import Optimizer, roulette
 
 class WaterDrops(Optimizer):
     SPEC = {
-        "agents": (52, 5, 150, 1, "Drops"),
+        "agents": (52, 10, 80, 1, "Drops"),
         "init_soil": (10000.0, 100, 20000, 100, "Initial soil"),
         "init_vel": (200.0, 1, 500, 1, "Initial velocity"),
         "rho_n": (0.9, 0.05, 0.95, 0.05, "ρn local soil update"),

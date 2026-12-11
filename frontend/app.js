@@ -14,7 +14,8 @@ async function api(path, method = 'GET', body) {
   return j;
 }
 const sleep = ms => new Promise(f => setTimeout(f, ms));
-function status(msg, ok) { const c = $('conn'); c.textContent = msg; c.className = 'conn ' + (ok ? 'ok' : 'err'); }
+// the status badge only appears when the backend cannot be reached
+function status(msg, ok) { const c = $('conn'); c.textContent = msg; c.className = 'conn ' + (ok ? 'ok' : 'err'); c.hidden = ok; }
 function fail(e) { setRun(false); status('Backend error: ' + e.message + '. Is the server running? Start it with: python backend/app.py', false); }
 
 // ---- state ----
@@ -47,7 +48,7 @@ async function reset() {
   if (sim) api(`/api/simulations/${sim.id}`, 'DELETE').catch(() => {});
   try {
     sim = await api('/api/simulations', 'POST', {dataset: $('ds').value, seed: +$('seed').value || 1, params});
-    status('Connected to the Python backend (Flask + NumPy)', true);
+    status('', true);
   } catch (e) { sim = null; return fail(e); }
   hist = {aco: [], iwd: []}; latest = {}; iteration = 0; prev = {aco: Infinity, iwd: Infinity}; logged = 0;
   $('kO').textContent = sim.optimum ? fmt(sim.optimum) : 'unknown';
@@ -130,12 +131,12 @@ function renderCharts() {
   const A = latest?.aco, W = latest?.iwd, last = k => H[k][H[k].length - 1] || [];
   const rows = [['Best tour length', A?.best_length, W?.best_length, fmt, 1], ['Gap above optimum', A?.best_length, W?.best_length, gap, 1],
     ['Best found at iteration', A?.found_at, W?.found_at, v => v || '–', 1], ['Best tour this iteration', last('aco')[1], last('iwd')[1], fmt, 1],
-    ['Population average', last('aco')[2], last('iwd')[2], fmt, 0], ['Time per iteration (server)', A?.ms_per_iteration, W?.ms_per_iteration, v => v != null ? v.toFixed(1) + ' ms' : '–', 1]];
-  $('live').innerHTML = rows.map(([l, a, d, f, low]) => `<tr><td>${l}</td><td class="${low && a < d ? 'win' : ''}">${f(a)}</td><td class="${low && d < a ? 'win' : ''}">${f(d)}</td></tr>`).join('');
+    ['Population average', last('aco')[2], last('iwd')[2], fmt, 0], ['Time per iteration', A?.ms_per_iteration, W?.ms_per_iteration, v => v != null ? v.toFixed(1) + ' ms' : '–', 1]];
+  $('live').innerHTML = rows.map(([l, a, d, f, low]) => `<tr><td>${l}</td><td class="${low && iteration && a < d ? 'win' : ''}">${f(a)}</td><td class="${low && iteration && d < a ? 'win' : ''}">${f(d)}</td></tr>`).join('');
   chartsDirty = false;
 }
 function render() {
-  const walk = running && iteration > 0;
+  const walk = iteration > 0 && iteration < maxIt();
   drawMap($('cA'), 'aco', walk); drawMap($('cD'), 'iwd', walk);
   for (const k of KEYS) {
     const b = latest?.[k]?.best_length;
@@ -151,18 +152,19 @@ function explain(e) {
   const part = k => {
     const x = e[k], best = hist[k][e.iteration - 1][0], soil = k === 'iwd', p = prev[k];
     const progress = best < p ? `Best tour improved to <b>${fmt(best)}</b>${isFinite(p) ? ` (${fmt(p - best)} shorter than at the last explanation)` : ''}${sim.optimum ? `, ${gap(best)} above the optimum` : ''}.`
-      : `Best tour stayed at <b>${fmt(best)}</b>, so the search found nothing shorter in this block.`;
+      : `Best tour stayed at <b>${fmt(best)}</b> since iteration ${hist[k].findIndex(h => h[0] === best) + 1}, so the search found nothing shorter in this block.`;
     prev[k] = best;
     const why = x.rank === 1
       ? (soil ? `This edge has the least soil of the ${x.options} unvisited cities. Earlier drops washed soil away from it, so it now has the highest probability.`
               : `It was the most attractive option: the combination of pheromone strength (weight α = ${params.aco.alpha}) and closeness (1/d, weight β = ${params.aco.beta}) was the highest of ${x.options} unvisited cities.`)
-      : `It was only option #${x.rank} of ${x.options}. ${soil ? 'Drops' : 'Ants'} choose by probability rather than always taking the top option, which keeps the search exploring.`;
+      : (soil ? `It was only option #${x.rank} of ${x.options}. Drops choose by probability, so a path with a little more soil can still be taken, which keeps IWD exploring.`
+              : `It was only option #${x.rank} of ${x.options}. Ants choose by probability rather than always taking the top option, which is how ACO keeps exploring.`);
     const how = soil ? `How the soil changes: each drop that crossed an edge removed soil, more when it moved fast, and the best drop's whole path then lost extra soil (ρ_IWD = ${params.iwd.rho_iwd}). Less soil makes the path more likely next time. Soil can fall below zero, as in the original paper; the algorithm then shifts all values by the smallest one, so only the differences matter.`
       : `How the trail changes: every edge lost ${Math.round(params.aco.rho * 100)}% of its pheromone to evaporation, then each ant added Q/L, so edges on short tours gained the most.`;
     return `<div class="${soil ? 'd' : 'a'}"><b class="${soil ? 'drop' : 'ant'}">${EMOJI[k]} ${NAME[k]}</b><p>${progress}</p>
-      <p>From city <b>${x.from + 1}</b>, the best ${soil ? 'drop' : 'ant'} went to city <b>${x.to + 1}</b> (${fmt(x.distance)} units away, chance ${(x.probability * 100).toFixed(1)}%). ${why}</p>
+      <p>From city <b>${x.from + 1}</b>, the best ${soil ? 'drop' : 'ant'} went to city <b>${x.to + 1}</b> (${x.distance} units away, chance ${(x.probability * 100).toFixed(1)}%). ${why}</p>
       <div class="scroll"><table><thead><tr><th>Next city</th><th>${soil ? 'Soil' : 'Pheromone τ'}</th><th>Distance</th><th>Probability</th></tr></thead><tbody>
-      ${x.candidates.map(c => `<tr class="${c.chosen ? 'pick' : ''}"><td>${c.city + 1}${c.chosen ? ' ✓ chosen' : ''}</td><td>${f(c.trail)}</td><td>${fmt(c.distance)}</td><td>${(c.probability * 100).toFixed(1)}%</td></tr>`).join('')}
+      ${x.candidates.map(c => `<tr class="${c.chosen ? 'pick' : ''}"><td>${c.city + 1}${c.chosen ? ' ✓ chosen' : ''}</td><td>${f(c.trail)}</td><td>${c.distance}</td><td>${(c.probability * 100).toFixed(1)}%</td></tr>`).join('')}
       </tbody></table></div><p class="mute">${how}</p></div>`;
   };
   if (!logged) $('log').innerHTML = '';
@@ -188,7 +190,7 @@ function showBatch(st) {
   const bar = (lab, v, c) => `<div class="b"><span>${lab}</span><div style="width:${Math.max(2, (v - floor) / (top - floor) * 100)}%;background:${c}"></div><b>${fmt(v)}</b></div>`;
   const win = a.mean < d.mean ? ['Ant Colony', 'ant', d.mean / a.mean] : ['Water Drops', 'drop', a.mean / d.mean];
   const rows = [['Best of all runs', a.best, d.best, fmt], ['Mean best tour', a.mean, d.mean, fmt], ['Worst run', a.worst, d.worst, fmt], ['Standard deviation', a.std, d.std, v => v.toFixed(1)],
-    ['Mean gap above optimum', a.mean, d.mean, g], ['Mean iteration of best', a.mean_found_at, d.mean_found_at, v => v.toFixed(1)], ['Mean time per iteration (server)', a.mean_ms_per_iteration, d.mean_ms_per_iteration, v => v.toFixed(1) + ' ms']];
+    ['Mean gap above optimum', a.mean, d.mean, g], ['Mean iteration of best', a.mean_found_at, d.mean_found_at, v => v.toFixed(1)], ['Mean time per iteration', a.mean_ms_per_iteration, d.mean_ms_per_iteration, v => v.toFixed(1) + ' ms']];
   $('bOut').innerHTML = `<p class="verdict"><span class="${win[1]}">${win[0]}</span> found tours ${((win[2] - 1) * 100).toFixed(1)}% shorter on average over ${st.runs} runs of ${st.iterations} iterations.</p>
   <div class="two"><div class="card"><h3>Mean, best and worst tour length</h3><div class="rows">
   ${['mean', 'best', 'worst'].map(k => `<div class="row"><h4>${k[0].toUpperCase() + k.slice(1)}</h4>${bar('Ant Colony', a[k], 'var(--ant)')}${bar('Water Drops', d[k], 'var(--drop)')}</div>`).join('')}

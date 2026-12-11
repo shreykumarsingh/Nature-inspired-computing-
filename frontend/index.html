@@ -14,7 +14,7 @@
 <header class="hero"><div class="wrap">
 <h1><span class="ant">🐜 Ant Colony</span> vs <span class="drop">💧 Intelligent Water Drops</span></h1>
 <p>Both algorithms search for the shortest round trip through the 52 cities of the Berlin52 map. Ants leave pheromone on good roads, and water drops wash soil off good riverbeds.</p>
-<p id="conn" class="conn">Connecting to the Python backend…</p>
+<p id="conn" class="conn" hidden></p>
 <div class="kpis">
 <div class="kpi a"><b id="kA">–</b><span>Ant Colony best tour</span></div>
 <div class="kpi d"><b id="kD">–</b><span>Water Drops best tour</span></div>
@@ -73,26 +73,7 @@
 <button class="go" id="bGo">Run batch</button>
 </div>
 <div class="prog"><div id="bP"></div></div>
-<div id="bOut"><p class="mute">Press “Run batch”. The backend runs the experiment in the background and the bar shows its progress.</p></div>
-</div></section>
-
-<section id="architecture"><div class="wrap">
-<h2>How the app is built</h2>
-<p class="mute">The algorithms run on the server in Python. The browser only shows what the server sends back.</p>
-<div class="flow">
-<div class="card"><b>Browser (frontend)</b><p>HTML, CSS and JavaScript. Draws the maps, 🐜 and 💧 agents, graphs and explanation log on canvas.</p></div>
-<div class="arrow">⇄<small>REST API, JSON</small></div>
-<div class="card"><b>Flask server (backend)</b><p>Validates requests, keeps one session per simulation and runs batch experiments in a background thread.</p></div>
-<div class="arrow">⇄</div>
-<div class="card"><b>Algorithms (NumPy)</b><p><code>aco.py</code> and <code>iwd.py</code> build tours for all agents at once. <code>tsp.py</code> reads Berlin52 from the TSPLIB file.</p></div>
-</div>
-<div class="card" style="margin-top:16px"><h3>API endpoints</h3><div class="scroll"><table class="diff"><thead><tr><th>Request</th><th>What it does</th></tr></thead><tbody>
-<tr><td><code>GET /api/config</code></td><td>Datasets and parameter ranges, used to build the controls</td></tr>
-<tr><td><code>POST /api/simulations</code></td><td>Create a simulation for a dataset, seed and parameters</td></tr>
-<tr><td><code>POST /api/simulations/&lt;id&gt;/step</code></td><td>Run n iterations of both algorithms; returns tours, trails, history and explanations</td></tr>
-<tr><td><code>DELETE /api/simulations/&lt;id&gt;</code></td><td>Discard a simulation</td></tr>
-<tr><td><code>POST /api/batches</code> · <code>GET /api/batches/&lt;id&gt;</code></td><td>Start a multi-run experiment, then poll its progress and results</td></tr>
-</tbody></table></div></div>
+<div id="bOut"><p class="mute">Press “Run batch”. 10 runs of 100 iterations take about 10 seconds.</p></div>
 </div></section>
 
 <section id="how"><div class="wrap">

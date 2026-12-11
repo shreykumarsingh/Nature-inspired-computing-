@@ -11,7 +11,7 @@ from .base import Optimizer, roulette
 
 class AntColony(Optimizer):
     SPEC = {
-        "agents": (52, 5, 150, 1, "Ants"),
+        "agents": (52, 10, 80, 1, "Ants"),
         "alpha": (1.0, 0, 5, 0.1, "α pheromone weight"),
         "beta": (5.0, 0, 10, 0.5, "β distance weight"),
         "rho": (0.5, 0.05, 0.95, 0.05, "ρ evaporation"),
