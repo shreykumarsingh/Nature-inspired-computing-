@@ -3,11 +3,6 @@
 **Course:** Nature-Inspired Computing (24AM5PCNIC), Alternative Assessment Tool (AAT)
 **Institution:** BMS College of Engineering
 
-| Name | USN |
-|---|---|
-| _Your name_ | _Your USN_ |
-
----
 
 ## 1. Objective
 
